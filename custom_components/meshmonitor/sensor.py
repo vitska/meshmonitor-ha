@@ -72,7 +72,7 @@ SENSORS = [
     },
     {
         "key": "rssi",
-        "name": "RSSI",
+        "name": "Signal strength",
         "unit": "dBm",
         "device_class": SensorDeviceClass.SIGNAL_STRENGTH,
         "state_class": SensorStateClass.MEASUREMENT,
@@ -99,7 +99,7 @@ SENSORS = [
     },
     {
         "key": "last_heard",
-        "name": "Last heard",
+        "name": "Last activity",
         "unit": None,
         "device_class": SensorDeviceClass.TIMESTAMP,
         "state_class": None,

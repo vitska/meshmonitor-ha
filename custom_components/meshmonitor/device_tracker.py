@@ -42,11 +42,7 @@ async def async_setup_entry(
             source = payload.get("source") or {}
             for node in payload.get("nodes", []):
                 key = f"{source_id}_{node.get('nodeId')}"
-                visible = (
-                    coordinator.node_is_active(node, now)
-                    and node.get("latitude") is not None
-                    and node.get("longitude") is not None
-                )
+                visible = coordinator.node_is_active(node, now)
                 if visibility.get(key) != visible:
                     visibility[key] = visible
                     changed_nodes[key] = visible
@@ -66,7 +62,7 @@ async def async_setup_entry(
 class MeshMonitorTracker(MeshMonitorNodeEntity, TrackerEntity):
     def __init__(self, coordinator: MeshMonitorCoordinator, source: dict, node: dict) -> None:
         super().__init__(coordinator, source, node)
-        self._attr_name = None  # entity takes the device name
+        self._attr_name = "Location"
         self._attr_unique_id = f"{self._node_key}_position"
 
     @property
@@ -89,9 +85,11 @@ class MeshMonitorTracker(MeshMonitorNodeEntity, TrackerEntity):
         return int(node.get("positionGpsAccuracy") or 0)
 
     @property
-    def location_name(self) -> str:
+    def location_name(self) -> str | None:
         latitude = self.latitude
         longitude = self.longitude
+        if latitude is None or longitude is None:
+            return None
         zone = self.hass.states.get("zone.home")
         if latitude is not None and longitude is not None and zone is not None:
             zone_lat = zone.attributes.get("latitude")

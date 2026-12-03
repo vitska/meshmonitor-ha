@@ -13,7 +13,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .api import MeshMonitorApi, MeshMonitorError
 from .const import CONF_PURGE_HOURS, DEFAULT_PURGE_HOURS, DOMAIN
-from .util import active_node_keys, purge_inactive_entities
+from .util import active_node_keys, purge_inactive_entities, purge_orphan_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -199,6 +199,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         """Delete entities/devices for nodes outside the cleanup window."""
         removed_entities = 0
         removed_devices = 0
+        orphan_devices = 0
         processed = 0
         purged_entries: list[str] = []
         override = call.data.get(ATTR_OLDER_THAN_HOURS)
@@ -220,16 +221,19 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                 if payload.get("nodesLoaded")
             }
             removed = purge_inactive_entities(hass, entry, active, loaded_sources)
+            orphans = purge_orphan_devices(hass, entry)
             removed_entities += removed["entities"]
-            removed_devices += removed["devices"]
+            removed_devices += removed["devices"] + orphans
+            orphan_devices += orphans
             processed += 1
-            if removed["entities"] or removed["devices"]:
+            if removed["entities"] or removed["devices"] or orphans:
                 purged_entries.append(entry_id)
 
         _LOGGER.debug(
-            "purge_inactive removed %s entities and %s devices across %s entries",
+            "purge_inactive removed %s entities and %s devices (%s orphaned) across %s entries",
             removed_entities,
             removed_devices,
+            orphan_devices,
             processed,
         )
         # The platforms keep a `known` set; a node removed from the registry
@@ -241,6 +245,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         return {
             "entities": removed_entities,
             "devices": removed_devices,
+            "orphan_devices": orphan_devices,
             "entries": processed,
             "older_than_hours": override,
         }

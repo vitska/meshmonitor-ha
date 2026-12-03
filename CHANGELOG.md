@@ -3,6 +3,24 @@
 All notable changes to this integration are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.8.3
+
+### Changed
+
+- Every active node now exposes the same three core entities: **Last activity**
+  (timestamp), **Signal strength** (RSSI, dBm) and **Location** (device
+  tracker). The tracker exists even when the node has not reported a position;
+  its state is `unknown` until coordinates arrive.
+- Renamed the per-node `Last heard` sensor to `Last activity` and the `RSSI`
+  sensor to `Signal strength`. Unique IDs and entity IDs are unchanged, so
+  existing history and dashboards keep working.
+
+### Fixed
+
+- Orphaned MQTT node devices created by older versions (zero entities) are
+  removed automatically at setup and by `meshmonitor.purge_inactive`. MQTT
+  sources remain status-only; their node rows are not exposed.
+
 ## 0.8.2
 
 ### Added

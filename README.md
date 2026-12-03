@@ -12,7 +12,8 @@ Data arrives over MeshMonitor's socket.io push stream, with a 60-second polling 
 - **Per-node sensors** — battery, voltage, SNR, RSSI, hops away, altitude, last heard.
 - **Radio health of the local node** — channel utilisation, air utilisation TX, and packet counters (received, transmitted, bad, duplicates, relayed).
 - **MQTT source activity** — inbound, outbound and dropped packet counters for every MQTT broker/bridge source.
-- **Device trackers** for nodes that report a position.
+- **Device trackers** for every active node — coordinates when the node reports
+  a position, `unknown` otherwise.
 - **Active-node filter** — a configurable activity window (default 2 hours)
   controls which nodes become entities. Nodes outside it are hidden from the
   registry until heard again.
@@ -80,12 +81,13 @@ Entities are created per node, and per source for source-level data. `<node>` is
 |---|---|---|
 | `<node> Battery` | % | Meshtastic and MeshCore nodes |
 | `<node> Voltage` | V | Battery voltage |
+| `<node> Last activity` | timestamp | Last time the node was heard |
+| `<node> Signal strength` | dBm | Last hop RSSI |
 | `<node> SNR` | dB | Last hop SNR |
-| `<node> RSSI` | dBm | Last hop RSSI |
 | `<node> Hops away` | — | Hop count |
 | `<node> Altitude` | m | |
-| `<node> Last heard` | timestamp | |
-| `<node> Online` (`binary_sensor`) | on/off | Heard within 2 hours |
+| `<node> Location` (`device_tracker`) | — | Coordinates when reported; `unknown` otherwise |
+| `<node> Online` (`binary_sensor`) | on/off | Heard within the active window |
 
 Sensors that a node does not report stay unavailable; the entity is not hidden, so an unavailable value keeps its history.
 

@@ -22,7 +22,7 @@ from .const import (
 from .coordinator import MeshMonitorCoordinator
 from .push import MeshMonitorPush
 from .services import async_setup_services, async_unload_services
-from .util import active_node_keys, purge_inactive_entities
+from .util import active_node_keys, purge_inactive_entities, purge_orphan_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +60,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await async_setup_services(hass)
+
+    # Devices whose entities were all removed (notably MQTT node devices from
+    # older versions) have no entity left to identify them.
+    orphan_devices = purge_orphan_devices(hass, entry)
+    if orphan_devices:
+        _LOGGER.info("Removed %s orphaned MeshMonitor devices", orphan_devices)
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 

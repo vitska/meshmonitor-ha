@@ -110,6 +110,29 @@ def purge_inactive_entities(
     return {"entities": removed_entities, "devices": removed_devices}
 
 
+def purge_orphan_devices(hass: HomeAssistant, entry: ConfigEntry) -> int:
+    """Remove config-entry devices that no longer own a registry entity.
+
+    Earlier versions created MQTT node devices even though MQTT sources are
+    now skipped; those devices survive entity cleanup because there is no
+    entity left to identify them. This removes them.
+    """
+    registry = er.async_get(hass)
+    used = {
+        entity.device_id
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if entity.device_id
+    }
+    devices = dr.async_get(hass)
+    removed = 0
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if device.id in used:
+            continue
+        devices.async_remove_device(device.id)
+        removed += 1
+    return removed
+
+
 def async_apply_node_visibility(
     hass: HomeAssistant,
     entry: ConfigEntry,
