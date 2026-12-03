@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import MeshMonitorCoordinator
 from .entity import MeshMonitorNodeEntity
-from .util import async_apply_node_visibility, node_is_online
+from .util import async_apply_node_visibility
 
 
 def _distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -43,7 +43,7 @@ async def async_setup_entry(
             for node in payload.get("nodes", []):
                 key = f"{source_id}_{node.get('nodeId')}"
                 visible = (
-                    node_is_online(node, now)
+                    coordinator.node_is_active(node, now)
                     and node.get("latitude") is not None
                     and node.get("longitude") is not None
                 )

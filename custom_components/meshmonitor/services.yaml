@@ -29,3 +29,21 @@ send_text:
       example: Local USB Node
       selector:
         text:
+purge_inactive:
+  name: Purge inactive entities
+  description: >-
+    Remove MeshMonitor entities and devices for nodes that have not been heard
+    inside the cleanup window. Nodes heard again are recreated automatically.
+  fields:
+    older_than_hours:
+      name: Older than (hours)
+      description: >-
+        Override the configured cleanup window for this call. 0 disables the
+        purge; omit to use the integration option.
+      required: false
+      example: 168
+      selector:
+        number:
+          min: 0
+          max: 8760
+          unit_of_measurement: h

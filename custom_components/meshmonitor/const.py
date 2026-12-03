@@ -1,6 +1,13 @@
 DOMAIN = "meshmonitor"
 CONF_URL = "url"
 CONF_TOKEN = "token"
+# Active-node filter: only nodes heard inside this window are exposed.
+CONF_ACTIVE_HOURS = "active_hours"
+DEFAULT_ACTIVE_HOURS = 2
+# Cleanup: remove entities/devices for nodes not heard inside this window.
+# 0 disables automatic cleanup (the purge_inactive service can still run).
+CONF_PURGE_HOURS = "purge_hours"
+DEFAULT_PURGE_HOURS = 168  # 7 days
 # Safety-net poll only: live movement arrives over the socket.io push stream.
 DEFAULT_SCAN_INTERVAL = 60
 PLATFORMS = ["device_tracker", "sensor", "binary_sensor"]
@@ -11,8 +18,30 @@ PLATFORMS = ["device_tracker", "sensor", "binary_sensor"]
 SIGNAL_UNIFIED_MESSAGE = f"{DOMAIN}_unified_message"
 
 # A node counts as "available" while it has been heard within this window.
-# Nodes outside it are not exposed to Home Assistant at all.
-ONLINE_WINDOW_SECONDS = 2 * 60 * 60
+# Nodes outside it are not exposed to Home Assistant at all.  The window is
+# configurable through CONF_ACTIVE_HOURS; this is the default.
+ONLINE_WINDOW_SECONDS = DEFAULT_ACTIVE_HOURS * 60 * 60
+
+# Unique-id suffixes that identify an entity as belonging to a node.  Longest
+# first so `_packets_rx_bad` wins over `_packets_rx`.
+NODE_ENTITY_SUFFIXES = (
+    "_channel_utilization",
+    "_air_util_tx",
+    "_packets_rx_bad",
+    "_packets_rx_dupe",
+    "_packets_relayed",
+    "_packets_rx",
+    "_packets_tx",
+    "_last_heard",
+    "_altitude",
+    "_battery",
+    "_voltage",
+    "_online",
+    "_position",
+    "_hops",
+    "_snr",
+    "_rssi",
+)
 
 # Unified Messages kept on the coordinator and exposed by the sensor.
 UNIFIED_MESSAGE_LIMIT = 50

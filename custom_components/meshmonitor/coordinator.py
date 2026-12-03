@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import MeshMonitorApi, MeshMonitorError
 from .const import (
+    DEFAULT_ACTIVE_HOURS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     LINK_STORE,
@@ -22,6 +23,7 @@ from .const import (
     UNIFIED_MESSAGE_LIMIT,
     protocol_label,
 )
+from .util import node_is_online
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -247,7 +249,12 @@ def _collect_meshcore_links(
 
 
 class MeshMonitorCoordinator(DataUpdateCoordinator[dict]):
-    def __init__(self, hass: HomeAssistant, api: MeshMonitorApi) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api: MeshMonitorApi,
+        active_hours: int = DEFAULT_ACTIVE_HOURS,
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -255,6 +262,8 @@ class MeshMonitorCoordinator(DataUpdateCoordinator[dict]):
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
         self.api = api
+        # Active-node filter: 0 disables the age filter and exposes all nodes.
+        self.active_window_seconds = max(0, int(active_hours)) * 60 * 60
         # Link history survives MeshMonitor's neighbour-info window (and HA
         # restarts) so a hop only disappears once it is genuinely stale.
         self._links: dict[tuple[str, str, str, str], dict] = {}
@@ -265,6 +274,10 @@ class MeshMonitorCoordinator(DataUpdateCoordinator[dict]):
         self.unified_messages: list[dict] = []
         self.unified_channels: list[dict] = []
         self.unified_updated: int | None = None
+
+    def node_is_active(self, node: dict | None, now: float | None = None) -> bool:
+        """Whether a node passes the configured active-node filter."""
+        return node_is_online(node, now, self.active_window_seconds)
 
     async def async_load_link_cache(self) -> None:
         if self._links_loaded:
@@ -346,7 +359,7 @@ class MeshMonitorCoordinator(DataUpdateCoordinator[dict]):
             # MQTT broker/bridge sources have no radio and no nodes of their own;
             # their virtual gateway node would duplicate an existing radio node.
             # Their counters are still worth exposing, so keep the status only.
-            entry = {"source": source, "nodes": [], "status": {}, "links": []}
+            entry = {"source": source, "nodes": [], "status": {}, "links": [], "nodesLoaded": False}
             if str(source.get("type") or "").startswith("mqtt"):
                 try:
                     entry["status"] = await self.api.async_get_source_status(source_id)
@@ -359,6 +372,7 @@ class MeshMonitorCoordinator(DataUpdateCoordinator[dict]):
                 entry["nodes"] = await self.api.async_get_nodes(
                     source_id, source.get("type")
                 )
+                entry["nodesLoaded"] = True
                 if str(source.get("type") or "").startswith("meshcore"):
                     key_to_node: dict[str, str] = {}
                     placeholder: list[str] = []

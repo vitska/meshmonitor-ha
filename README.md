@@ -13,7 +13,14 @@ Data arrives over MeshMonitor's socket.io push stream, with a 60-second polling 
 - **Radio health of the local node** — channel utilisation, air utilisation TX, and packet counters (received, transmitted, bad, duplicates, relayed).
 - **MQTT source activity** — inbound, outbound and dropped packet counters for every MQTT broker/bridge source.
 - **Device trackers** for nodes that report a position.
-- **Online binary sensor** — a node is considered available while it was heard within the last 2 hours; older nodes are hidden from the entity registry until they are heard again.
+- **Active-node filter** — a configurable activity window (default 2 hours)
+  controls which nodes become entities. Nodes outside it are hidden from the
+  registry until heard again.
+- **Inactive-entity cleanup** — a second, longer threshold (default 7 days)
+  removes the entities and devices of nodes that have gone quiet, so the
+  registry does not accumulate thousands of unavailable entities.
+- **Online binary sensor** — on while the node was heard inside the active
+  window.
 - **Hop links sensor** — the RF links a source has actually observed (neighbour info plus traceroute path edges), with a 30-day persisted cache so links do not disappear when MeshMonitor prunes its neighbour window.
 - **Unified messages** — the latest message as a sensor, plus a `meshmonitor_message` event for automations.
 - **`meshmonitor.send_text`** — broadcast text on a channel of any source.
@@ -50,6 +57,19 @@ Data arrives over MeshMonitor's socket.io push stream, with a 60-second polling 
 
 One entry per MeshMonitor URL. If you rotate the token in MeshMonitor, update it in the integration options (the entry will report `invalid_auth` until then).
 
+### Options
+
+Open the integration entry → **Configure**:
+
+| Option | Default | Meaning |
+|---|---|---|
+| **Active node window (hours)** | 2 | Nodes heard within this window are exposed. `0` exposes every node MeshMonitor returns. |
+| **Delete entities inactive longer than (hours)** | 168 (7 days) | Entities and devices of nodes not heard inside this window are removed at setup and after an option change. `0` disables automatic cleanup. |
+
+The active window hides a recently-lost node without losing its history; the
+cleanup threshold is what actually deletes old entities and devices. A node
+that becomes active again is recreated automatically.
+
 ## Entities
 
 Entities are created per node, and per source for source-level data. `<node>` is the node's long name.
@@ -68,6 +88,11 @@ Entities are created per node, and per source for source-level data. `<node>` is
 | `<node> Online` (`binary_sensor`) | on/off | Heard within 2 hours |
 
 Sensors that a node does not report stay unavailable; the entity is not hidden, so an unavailable value keeps its history.
+
+Nodes outside the active window are hidden; nodes outside the cleanup threshold
+are removed with their device. The cleanup runs when the integration starts and
+when options are saved, and can be triggered manually with
+`meshmonitor.purge_inactive`.
 
 ### Local node only
 
@@ -116,6 +141,25 @@ service: meshmonitor.send_text
 data:
   text: "Garage door opened"
   channel: LongFast
+```
+
+### `meshmonitor.purge_inactive`
+
+Remove entities and devices for nodes outside the cleanup window. This is the
+manual form of the cleanup that runs at setup.
+
+| Field | Required | Description |
+|---|---|---|
+| `older_than_hours` | no | Override the configured cleanup threshold for this call. `0` disables the purge. |
+
+The service returns `entities`, `devices`, `entries` and `older_than_hours`.
+Call it with a short window after lowering the active filter if the registry
+already contains a large backlog:
+
+```yaml
+service: meshmonitor.purge_inactive
+data:
+  older_than_hours: 2
 ```
 
 ## Troubleshooting

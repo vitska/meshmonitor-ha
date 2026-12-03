@@ -15,7 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import MeshMonitorCoordinator
 from .entity import MeshMonitorNodeEntity
-from .util import async_apply_node_visibility, node_is_online
+from .util import async_apply_node_visibility
 
 
 async def async_setup_entry(
@@ -34,7 +34,7 @@ async def async_setup_entry(
             source = payload.get("source") or {}
             for node in payload.get("nodes", []):
                 key = f"{source_id}_{node.get('nodeId')}"
-                online = node_is_online(node, now)
+                online = coordinator.node_is_active(node, now)
                 if visibility.get(key) != online:
                     visibility[key] = online
                     changed_nodes[key] = online
@@ -61,7 +61,7 @@ class MeshMonitorNodeOnline(MeshMonitorNodeEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        return node_is_online(self._node())
+        return self.coordinator.node_is_active(self._node())
 
     @property
     def extra_state_attributes(self) -> dict:

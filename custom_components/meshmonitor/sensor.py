@@ -20,7 +20,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN, SIGNAL_UNIFIED_MESSAGE, UNIFIED_ATTRIBUTE_LIMIT
 from .coordinator import MeshMonitorCoordinator
 from .entity import MeshMonitorNodeEntity
-from .util import async_apply_node_visibility, node_is_online
+from .util import async_apply_node_visibility
 
 
 def _timestamp(node: dict):
@@ -208,7 +208,7 @@ async def async_setup_entry(
             local_num = status.get("localNodeNum") or status.get("nodeNum")
             for node in payload.get("nodes", []):
                 key = f"{source_id}_{node.get('nodeId')}"
-                online = node_is_online(node, now)
+                online = coordinator.node_is_active(node, now)
                 if visibility.get(key) != online:
                     visibility[key] = online
                     changed_nodes[key] = online

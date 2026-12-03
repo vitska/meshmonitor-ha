@@ -7,22 +7,29 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import ONLINE_WINDOW_SECONDS
+from .const import DOMAIN, NODE_ENTITY_SUFFIXES, ONLINE_WINDOW_SECONDS
 
 
-def node_is_online(node: dict[str, Any] | None, now: float | None = None) -> bool:
+def node_is_online(
+    node: dict[str, Any] | None,
+    now: float | None = None,
+    window_seconds: int = ONLINE_WINDOW_SECONDS,
+) -> bool:
     """Return True when a MeshMonitor node has been heard recently enough.
 
     MeshMonitor keeps stale nodes in its tables.  The integration only exposes
-    nodes that are actually present on the mesh, using the same two-hour window
-    as the old "Online" binary sensor.
+    nodes that are actually present on the mesh.  ``window_seconds <= 0``
+    disables the age filter and keeps every node the API still returns.
     """
     if not isinstance(node, dict):
         return False
     if node.get("isOnline") is False:
         return False
+    if window_seconds <= 0:
+        return True
     last_heard = node.get("lastHeard")
     if last_heard in (None, "", 0):
         return False
@@ -34,7 +41,73 @@ def node_is_online(node: dict[str, Any] | None, now: float | None = None) -> boo
         return False
     if value > 10_000_000_000:  # tolerate milliseconds from older payloads
         value //= 1000
-    return (now if now is not None else time.time()) - value <= ONLINE_WINDOW_SECONDS
+    return (now if now is not None else time.time()) - value <= window_seconds
+
+
+def active_node_keys(
+    data: dict[str, Any] | None,
+    window_seconds: int,
+    now: float | None = None,
+) -> set[str]:
+    """Node keys (``<source_id>_<nodeId>``) inside the activity window."""
+    keys: set[str] = set()
+    for source_id, payload in (data or {}).items():
+        for node in payload.get("nodes", []) or []:
+            node_id = node.get("nodeId")
+            if node_id and node_is_online(node, now, window_seconds):
+                keys.add(f"{source_id}_{node_id}")
+    return keys
+
+
+def purge_inactive_entities(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    active_keys: set[str],
+    source_ids: set[str] | None = None,
+) -> dict[str, int]:
+    """Remove entities and devices for nodes outside ``active_keys``.
+
+    Only node-scoped entities are touched: source-level sensors, the unified
+    messages sensor and the source devices stay.  A node removed here is
+    recreated with the same unique_id if it becomes active again.
+
+    ``source_ids`` restricts the purge to sources whose node list was fetched
+    successfully, so a transient API failure cannot delete every node entity
+    of that source.
+    """
+    registry = er.async_get(hass)
+    removed_entities = 0
+    removed_node_keys: set[str] = set()
+
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        unique_id = entity.unique_id or ""
+        node_key = None
+        for suffix in NODE_ENTITY_SUFFIXES:
+            if unique_id.endswith(suffix):
+                node_key = unique_id[: -len(suffix)]
+                break
+        if node_key is None or node_key in active_keys:
+            continue
+        if source_ids is not None and not any(
+            node_key.startswith(f"{source_id}_") for source_id in source_ids
+        ):
+            continue
+        registry.async_remove(entity.entity_id)
+        removed_entities += 1
+        removed_node_keys.add(node_key)
+
+    removed_devices = 0
+    if removed_node_keys:
+        devices = dr.async_get(hass)
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+            if any(
+                domain == DOMAIN and identifier in removed_node_keys
+                for domain, identifier in device.identifiers
+            ):
+                devices.async_remove_device(device.id)
+                removed_devices += 1
+
+    return {"entities": removed_entities, "devices": removed_devices}
 
 
 def async_apply_node_visibility(

@@ -17,5 +17,17 @@
     "abort": {
       "already_configured": "This MeshMonitor instance is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MeshMonitor",
+        "description": "The active-node filter controls which mesh nodes become Home Assistant entities. Nodes outside the window are hidden; the cleanup threshold deletes their entities and devices entirely.\n\n* **Active node window** – hours since last heard (0 = expose every node MeshMonitor returns).\n* **Cleanup threshold** – remove entities/devices for nodes inactive longer than this (0 = never remove automatically).",
+        "data": {
+          "active_hours": "Active node window (hours)",
+          "purge_hours": "Delete entities inactive longer than (hours)"
+        }
+      }
+    }
   }
 }

@@ -3,6 +3,28 @@
 All notable changes to this integration are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.8.2
+
+### Added
+
+- **Configurable active-node filter.** Options now expose the node activity
+  window (default 2 hours, `0` = every node MeshMonitor returns) instead of
+  the hard-coded two-hour constant. The window drives entity creation and the
+  online binary sensor on every platform.
+- **`meshmonitor.purge_inactive` service.** Deletes the entities and devices
+  of nodes outside the cleanup window, optionally overriding the threshold
+  for one call (`older_than_hours`). Returns entity/device/entry counts.
+- **Automatic cleanup.** A configurable cleanup threshold (default 168 hours,
+  `0` = never) runs at integration setup and after option changes. This drains
+  the entity registry entries that earlier versions only hid.
+
+### Changed
+
+- Node visibility, device tracker creation and the online binary sensor all use
+  the single configured active window (`MeshMonitorCoordinator.node_is_active`).
+- README and options documentation now describe the difference between hiding
+  a node (active filter) and deleting its entities (cleanup threshold).
+
 ## 0.8.1
 
 ### Fixed
